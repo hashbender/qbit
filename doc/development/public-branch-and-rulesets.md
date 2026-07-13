@@ -11,6 +11,7 @@ The public repository keeps a small branch surface:
 | --- | --- | --- |
 | `main` | Default public pull request target and active public integration branch. | Exists at public repository launch. |
 | `0.1.x` | Maintenance branch for v0.1.x testnet backports. | Create from the `v0.1.0-testnet4` tag target when the first v0.1.x patch, reset, or backport is needed. |
+| `1.x.x` | Maintenance branch for v1.x backports. | Create from the applicable v1 release tag when the first v1.x patch or backport is needed. |
 | `0.2.x` | Future maintenance/development line after v0.2.x opens. | Do not create during v0.1.x launch unless maintainers explicitly open that line. |
 | `upstream/bitcoin-v30.2` | Optional locked Bitcoin Core reference branch. | Create only if maintainers want a public upstream reference. |
 
@@ -35,10 +36,11 @@ Public release tags use signed, annotated `v*` tags:
 | `v0.1.0-testnet4` | Final v0.1.0 testnet4 release tag. |
 | `v0.1.N-testnet4` | Future v0.1.x patch or reset tags, when needed. |
 
-Tag updates and deletions are not part of normal release operations. If a tag
-must be corrected before announcement, delete and recreate it only through the
-release-maintainer path, and record the replacement rationale in the release
-checklist.
+Tag updates and deletions are not part of normal release operations. Release
+maintainers may create `v*` tags, but they must not be able to update or delete
+them after creation. If a tag must be corrected before announcement, delete and
+recreate it only through an organization-admin break-glass path, and record the
+replacement rationale in the release checklist.
 
 ## Ruleset Templates
 
@@ -46,9 +48,12 @@ Ruleset JSON templates are the public-safe files below:
 
 | Template | Target | Baseline behavior |
 | --- | --- | --- |
-| `.github/rulesets/main.json` | `refs/heads/main` | Require pull requests, one approval, resolved conversations, squash/rebase merge methods only, linear history, `Required Merge Gate`, block deletion, and block non-fast-forward updates. |
-| `.github/rulesets/0.1.x.json` | `refs/heads/0.1.x` | Restrict branch creation to bypass actors, require pull requests, one approval, resolved conversations, squash/rebase merge methods only, linear history, `Required Merge Gate`, block deletion, and block non-fast-forward updates. |
-| `.github/rulesets/release-tags-v.json` | `refs/tags/v*` | Restrict tag creation, updates, and deletion to bypass actors. |
+| `.github/rulesets/main.json` | `refs/heads/main` | Require pull requests, one approval, resolved conversations, squash/rebase merge methods only, linear history, `Required Merge Gate`, block deletion, and block non-fast-forward updates. Do not require the branch to be up to date before merging. |
+| `.github/rulesets/0.1.x.json` | `refs/heads/0.1.x` | Restrict branch creation to bypass actors, require pull requests, one approval, resolved conversations, squash/rebase merge methods only, linear history, `Required Merge Gate`, block deletion, and block non-fast-forward updates. Do not require the branch to be up to date before merging. |
+| `.github/rulesets/1.0.0.json` | `refs/heads/1.0.0` | Restrict branch creation to bypass actors, require pull requests, one approval, resolved conversations, squash/rebase merge methods only, linear history, `Required Merge Gate`, block deletion, and block non-fast-forward updates. Do not require the branch to be up to date before merging. |
+| `.github/rulesets/1.x.x.json` | `refs/heads/1.x.x` | Restrict branch creation to bypass actors, require pull requests, one approval, resolved conversations, squash/rebase merge methods only, linear history, `Required Merge Gate`, block deletion, and block non-fast-forward updates. Do not require the branch to be up to date before merging. |
+| `.github/rulesets/release-tags-v-creation.json` | `refs/tags/v*` | Restrict tag creation to organization admins and the release-maintainers team. |
+| `.github/rulesets/release-tags-v-immutability.json` | `refs/tags/v*` | Restrict tag updates and deletion to organization admins only. |
 | `.github/rulesets/upstream-refs.json` | `refs/heads/upstream/**` | Lock optional upstream reference branches so only bypass actors can create, update, or delete them. |
 
 ## Repository Merge Settings
@@ -68,11 +73,15 @@ temporarily set `allow_merge_commit` to `true`, perform the merge, record the
 reason in the relevant pull request or release checklist, and immediately
 restore this default template.
 
-Templates that restrict ref creation, update, or deletion intentionally use
-`OrganizationAdmin` as the only portable bypass actor. Before applying them to
-the public repository, maintainers should replace or supplement that bypass
-with the final public release-maintainer team, user, or repository-role actor
-IDs.
+Templates that restrict ref creation, update, or deletion use
+`OrganizationAdmin` as the portable bypass actor. The `v*` tag creation template
+also includes a `Team` bypass actor for the release-maintainers team. GitHub
+rulesets require the numeric team ID as `actor_id`; the current public
+`release-maintainers` team ID is `18321137`.
+
+The `v*` tag immutability template intentionally does not include the
+release-maintainers team. Release maintainers can create release tags, but only
+organization admins can update or delete them.
 
 GitHub's ruleset `required_signatures` rule checks commit signatures, not the
 release tag object. Do not rely on rulesets alone for the signed annotated tag
@@ -97,6 +106,15 @@ gh api \
 
 Use the same command with the other template paths after reviewing their target
 refs and ruleset IDs.
+
+When migrating the live `v*` tag policy, replace the former combined
+`public-release-tags-v` ruleset with both split rulesets. Confirm the
+`release-maintainers` team ID before applying
+`.github/rulesets/release-tags-v-creation.json`:
+
+```sh
+gh api orgs/Qbit-Org/teams/release-maintainers --jq .id
+```
 
 Apply the repository-wide merge-method policy with the repository API:
 
